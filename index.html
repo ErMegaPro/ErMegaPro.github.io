@@ -64,7 +64,7 @@
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased selection:bg-blue-100 selection:text-blue-900">
 
-    <!-- CONFIGURAZIONE DATI UTENTE (Modificabile facilmente anche dal pannello in pagina) -->
+    <!-- CONFIGURAZIONE DATI UTENTE -->
     <script id="user-config-script">
         window.USER_DATA = {
             fullName: "Enrico",
@@ -73,6 +73,7 @@
             email: "enricobellitti2502@gmail.com",
             instagram: "enricobellotti_",
             instagramUrl: "https://www.instagram.com/enricobellotti_/",
+            web3formsKey: "57b8f663-a754-42d6-b3f8-685ebe29b47c",
             welcomeMessage: "Grazie mille per il tuo aiuto. Se hai trovato questo portafoglio, puoi contattarmi direttamente qui sotto oppure indicarmi sulla mappa dove posso recuperarlo."
         };
     </script>
@@ -82,7 +83,6 @@
 
         <!-- HEADER SOBRIO E DISCRETO -->
         <header class="bg-white rounded-3xl p-6 card-shadow border border-slate-100 text-center relative overflow-hidden">
-            <!-- Barra decorativa superiore -->
             <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-slate-700 via-blue-600 to-indigo-500"></div>
 
             <!-- Icona Portafoglio -->
@@ -288,7 +288,7 @@
             </div>
         </section>
 
-        <!-- FUNZIONE INTERATTIVA: MAPPA + INVIO POSIZIONE E MESSAGGIO VIA EMAIL -->
+        <!-- FUNZIONE INTERATTIVA: MAPPA + INVIO POSIZIONE E MESSAGGIO DIRETTO -->
         <section class="bg-white rounded-3xl p-5 card-shadow border border-slate-100 space-y-3.5" aria-label="Segnala posizione tramite email">
             <div class="flex items-start gap-3">
                 <div class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
@@ -343,8 +343,6 @@
         </section>
 
     </main>
-
-    <!-- FOOTER CON OPZIONE PERSONALIZZAZIONE PER GITHUB PAGES -->
 
     <!-- MODALE QR CODE SINGOLO -->
     <div id="qr-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onclick="closeQRModal(event)">
@@ -409,6 +407,10 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Indirizzo Email (anche per ricevere la posizione)</label>
                     <input type="email" id="input-email" required class="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Web3Forms Access Key</label>
+                    <input type="text" id="input-web3forms" required class="w-full text-sm px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 font-mono text-xs">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Messaggio di benvenuto</label>
@@ -485,7 +487,6 @@
         // Inizializza la mappa interattiva OpenStreetMap con Leaflet centrata su Roma
         function initMap() {
             if (typeof L === 'undefined') return;
-            // Centro iniziale zoomato sulla città di Roma
             const defaultLat = 41.9028;
             const defaultLng = 12.4964;
 
@@ -503,7 +504,6 @@
                 setMapLocation(e.latlng.lat, e.latlng.lng, false);
             });
 
-            // Forza ricalcolo dimensioni contenitore per evitare riquadri grigi
             setTimeout(() => {
                 if (mapInstance) mapInstance.invalidateSize();
             }, 150);
@@ -538,7 +538,6 @@
             const badge = document.getElementById('map-coords-badge');
             badge.textContent = `Pin impostato: ${selectedCoords.lat}, ${selectedCoords.lng}`;
 
-            // Reverse geocoding leggero tramite OpenStreetMap Nominatim (opzionale, non bloccante)
             try {
                 const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${selectedCoords.lat}&lon=${selectedCoords.lng}`, {
                     headers: { 'Accept-Language': 'it' }
@@ -552,7 +551,7 @@
                     }
                 }
             } catch (err) {
-                // Ignora eventuali limiti di rete del reverse geocoding, le coordinate restano valide
+                // Ignora eventuali limiti di rete del reverse geocoding
             }
         }
 
@@ -580,7 +579,7 @@
             );
         }
 
-        // Invia la posizione e la descrizione direttamente all'email tramite FormSubmit AJAX (con fallback mailto:)
+        // Invia la posizione e la descrizione direttamente all'email tramite Web3Forms (senza aprire app esterne)
         async function sendLocationEmail(event) {
             event.preventDefault();
             const d = window.USER_DATA;
@@ -598,55 +597,49 @@
                 ? `https://www.google.com/maps?q=${selectedCoords.lat},${selectedCoords.lng}`
                 : 'Nessun pin selezionato sulla mappa';
 
-            const addressLine = detectedAddress ? `\nIndirizzo stimato: ${detectedAddress}` : '';
-            const coordsLine = selectedCoords ? `\nCoordinate GPS: ${selectedCoords.lat}, ${selectedCoords.lng}` : '';
-
             const emailSubject = `Segnalazione Portafoglio Ritrovato - ${d.fullName}`;
-            const emailBody = `Ciao ${d.fullName},\n\nQualcuno ha inviato una segnalazione dalla pagina del tuo portafoglio.\n\nMESSAGGIO / DESCRIZIONE:\n${note || '(Nessuna nota aggiuntiva)'}\n\nPOSIZIONE SEGNALATA:\nLink Google Maps: ${mapsLink}${coordsLine}${addressLine}`;
 
             btn.disabled = true;
             btnText.textContent = 'Invio email in corso...';
             feedback.classList.add('hidden');
 
             try {
-                const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(d.email)}`, {
+                const response = await fetch('https://api.web3forms.com/submit', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'application/json'
                     },
                     body: JSON.stringify({
-                        _subject: emailSubject,
+                        access_key: d.web3formsKey,
+                        subject: emailSubject,
+                        from_name: 'Sito Portafoglio Smarrito',
                         Messaggio: note || 'Nessuna descrizione inserita',
                         Google_Maps: mapsLink,
                         Coordinate: selectedCoords ? `${selectedCoords.lat}, ${selectedCoords.lng}` : 'Non selezionate',
-                        Indirizzo_Rilevato: detectedAddress || 'Non disponibile',
-                        _template: 'table'
+                        Indirizzo_Rilevato: detectedAddress || 'Non disponibile'
                     })
                 });
 
                 const result = await response.json();
 
-                if (response.ok && (result.success === 'true' || result.success === true)) {
+                if (response.ok && result.success) {
                     feedback.className = 'rounded-xl p-3 text-xs leading-relaxed bg-emerald-50 text-emerald-800 border border-emerald-200';
-                    feedback.innerHTML = `<strong>Segnalazione inviata!</strong> L'email con la posizione e il tuo messaggio è stata spedita a ${d.fullName}.`;
+                    feedback.innerHTML = `<strong>Segnalazione inviata con successo!</strong> L'email con la posizione e il tuo messaggio è stata recapitata direttamente a ${d.fullName}.`;
                     feedback.classList.remove('hidden');
-                    showToast('Email inviata con successo!');
+                    showToast('Email inviata!');
                     document.getElementById('place-note').value = '';
                 } else {
-                    throw new Error('Servizio FormSubmit non ancora attivato o non disponibile');
+                    throw new Error(result.message || 'Errore durante l\'invio');
                 }
             } catch (error) {
-                // Fallback automatico a client email precompilato se FormSubmit non è ancora confermato o offline
-                feedback.className = 'rounded-xl p-3 text-xs leading-relaxed bg-amber-50 text-amber-900 border border-amber-200';
-                feedback.innerHTML = `Apertura della tua app Email con posizione e messaggio già compilati...`;
+                feedback.className = 'rounded-xl p-3 text-xs leading-relaxed bg-red-50 text-red-800 border border-red-200';
+                feedback.innerHTML = `<strong>Invio non riuscito:</strong> controlla la connessione internet oppure contatta ${d.fullName} tramite telefono, WhatsApp o Instagram qui sopra.`;
                 feedback.classList.remove('hidden');
-
-                const mailtoUrl = `mailto:${d.email}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
-                window.location.href = mailtoUrl;
+                showToast('Errore di rete durante l\'invio');
             } finally {
                 btn.disabled = false;
-                btnText.textContent = 'Invia posizione e messaggio via Email';
+                btnText.textContent = 'Invia posizione e messaggio';
             }
         }
 
@@ -780,7 +773,6 @@
             document.getElementById('qr-modal-title').textContent = title;
             document.getElementById('qr-modal-value').textContent = displayVal;
 
-            // Genera il QR su canvas
             new QRious({
                 element: document.getElementById('qr-canvas'),
                 value: qrValue,
@@ -809,6 +801,7 @@
             document.getElementById('input-phone').value = d.phoneDisplay;
             document.getElementById('input-insta').value = d.instagram.replace(/^@/, '');
             document.getElementById('input-email').value = d.email;
+            document.getElementById('input-web3forms').value = d.web3formsKey || '';
             document.getElementById('input-message').value = d.welcomeMessage;
 
             const modal = document.getElementById('edit-modal');
@@ -833,6 +826,7 @@
                 email: document.getElementById('input-email').value.trim(),
                 instagram: cleanInsta,
                 instagramUrl: `https://www.instagram.com/${cleanInsta}/`,
+                web3formsKey: document.getElementById('input-web3forms').value.trim(),
                 welcomeMessage: document.getElementById('input-message').value.trim()
             };
             renderUserData();
@@ -849,7 +843,6 @@
             readFormToConfig();
             closeEditModal();
 
-            // Aggiorna lo script di configurazione nel DOM prima di serializzare
             const configScript = document.getElementById('user-config-script');
             configScript.textContent = `\n        window.USER_DATA = ${JSON.stringify(window.USER_DATA, null, 12)};\n    `;
 
