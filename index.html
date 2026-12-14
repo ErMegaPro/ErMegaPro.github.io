@@ -797,41 +797,6 @@
         }
 
         // Condivisione posizione via WhatsApp (con fallback se GPS negato/non disponibile)
-        function shareLocationViaWhatsApp() {
-            const d = window.USER_DATA;
-            const waNumber = d.phoneRaw.replace(/[^+\d]/g, '').replace('+', '');
-            const note = document.getElementById('place-note').value.trim();
-            const btnText = document.getElementById('location-btn-text');
-
-            if (!navigator.geolocation) {
-                const fallbackMsg = `Ciao ${d.fullName}, ho trovato il tuo portafoglio!${note ? ' Si trova qui: ' + note : ''}`;
-                window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(fallbackMsg)}`, '_blank');
-                return;
-            }
-
-            btnText.textContent = 'Rilevamento posizione in corso...';
-
-            navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    btnText.textContent = 'Invia messaggio con posizione GPS su WhatsApp';
-                    const lat = position.coords.latitude.toFixed(6);
-                    const lng = position.coords.longitude.toFixed(6);
-                    const mapsLink = `https://maps.google.com/?q=${lat},${lng}`;
-                    let msg = `Ciao ${d.fullName}, ho trovato il tuo portafoglio!`;
-                    if (note) msg += `\nNote: ${note}`;
-                    msg += `\nPosizione attuale: ${mapsLink}`;
-                    window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, '_blank');
-                },
-                () => {
-                    btnText.textContent = 'Invia messaggio con posizione GPS su WhatsApp';
-                    showToast('GPS non attivo: apro WhatsApp con la nota');
-                    let msg = `Ciao ${d.fullName}, ho trovato il tuo portafoglio!`;
-                    if (note) msg += `\nDove si trova: ${note}`;
-                    window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, '_blank');
-                },
-                { timeout: 6000 }
-            );
-        }
 
         // Condivisione posizione via WhatsApp (rimossa a favore del modulo email integrato)
 
